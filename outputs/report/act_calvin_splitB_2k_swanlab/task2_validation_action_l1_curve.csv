@@ -1,0 +1,3 @@
+model,step,mean_action_l1,num_frames,policy_path
+splitB full,1000,0.5239533096551895,640,outputs/train/act_calvin_splitB_2k/checkpoints/001000/pretrained_model
+splitB full,2000,0.5166840061545372,640,outputs/train/act_calvin_splitB_2k/checkpoints/002000/pretrained_model

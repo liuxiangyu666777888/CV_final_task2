@@ -1,0 +1,25 @@
+{
+  "policy_path": "outputs/train/act_calvin_splitB_hpo_best_2k/checkpoints/002000/pretrained_model",
+  "dataset_path": "data/calvin_sim/task_D_D",
+  "num_sequences": 1,
+  "ep_len": 5,
+  "results": [
+    0
+  ],
+  "avg_seq_len": 0.0,
+  "chain_success_rate": {
+    "1": 0.0,
+    "2": 0.0,
+    "3": 0.0,
+    "4": 0.0,
+    "5": 0.0
+  },
+  "task_info": {
+    "open_drawer": {
+      "success": 0,
+      "total": 1,
+      "success_rate": 0.0
+    }
+  },
+  "elapsed_sec": 0.7961783409118652
+}

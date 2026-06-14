@@ -1,0 +1,383 @@
+\documentclass{article}
+\usepackage[preprint]{neurips_2024}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage[numbers]{natbib}
+\usepackage{enumitem}
+
+\title{Action Chunking Transformers for Zero-Shot Visual Manipulation Generalization on CALVIN}
+
+\author{
+  Final Task 2 Report \\
+  Computer Vision Course Project
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This report studies visual imitation learning for long-horizon robot manipulation on the CALVIN benchmark using Action Chunking Transformers (ACT) implemented with the LeRobot framework. The required experimental protocol is to train a base policy on CALVIN environment B, train a mixed policy on environments A/B/C, and evaluate zero-shot transfer on the unseen environment D. In addition to offline action prediction errors, we implement a CALVIN simulator rollout adapter to measure sampled long-horizon closed-loop performance. Under the same 2k-step training budget, ABC mixed training improves zero-shot offline Action L1 on D from 0.631955 to 0.620394 on the fixed sampled-D split, and from 0.602527 to 0.589284 on a more uniformly sampled 200-episode D subset. However, the initial image-and-state ACT policies show a clear offline-to-online gap because the policy input does not contain the current task condition. We therefore add a task-conditioned state augmentation that concatenates a canonical 34-dimensional task one-hot vector to the 15-dimensional robot state. This modification reduces D-uniform200 Action L1 to 0.528587 at 2k steps and 0.487280 at 7k steps for ABC-taskcond, while sampled CALVIN-D rollout improves from near-zero completion for the unconditioned policies to an average sequence length of 0.51 over 100 sampled sequences for the best 7k task-conditioned checkpoint. The results show that multi-environment data improves cross-environment action prediction, but closed-loop long-horizon control additionally requires explicit task conditioning, checkpoint selection by simulator rollout, and better handling of gripper actions.
+\end{abstract}
+
+\section{Introduction}
+
+Learning visuomotor policies from demonstrations is a central problem in robot learning. Modern imitation-learning systems commonly combine image encoders, state inputs, and sequence models to predict robot actions directly from observations. In this project, we study this setting on CALVIN, a benchmark for language-conditioned long-horizon manipulation in a simulated kitchen environment \citep{calvin2022}. CALVIN is particularly useful for evaluating distribution shift because it provides multiple visual environments. A policy can be trained on one or more environments and then evaluated zero-shot on a held-out environment.
+
+The assignment asks for three core experiments: train an ACT policy on environment B, train another ACT policy on the union of A/B/C, and evaluate both on environment D. ACT predicts action chunks rather than single actions, which can reduce compounding errors and improve temporal consistency in behavior cloning \citep{act2023}. We use LeRobot \citep{lerobot2024} as the training framework and adapt the provided CALVIN data into the LeRobot v3 format.
+
+The initial offline results support the expected hypothesis: ABC mixed training yields lower zero-shot action error on D than B-only training. Nevertheless, online simulator rollout initially contradicts this trend: the unconditioned ABC policy has lower offline Action L1 but obtains zero successes in 20 sampled CALVIN rollout sequences. The main diagnosis is that the original ACT policy input contains only two images and a 15-dimensional robot state, while the CALVIN rollout sequence changes the target task at each subtask. The policy therefore receives no explicit information about which task it should solve. To address this mismatch, we add a task-conditioned variant by concatenating a canonical task one-hot vector to the state input. This is a simple but important interface correction: it keeps the ACT architecture unchanged while making the policy conditionally dependent on the current CALVIN subtask.
+
+Our contributions are:
+\begin{itemize}
+    \item We convert the provided CALVIN LeRobot v2.1 splits into LeRobot v3 datasets, including B-only, ABC mixed, D full, D uniform200, and task-conditioned variants.
+    \item We train B-only and ABC ACT policies with a shared hyperparameter setting selected on a B validation split, and evaluate zero-shot offline action errors on D.
+    \item We implement a CALVIN simulator rollout adapter for LeRobot ACT and analyze the offline-to-online discrepancy.
+    \item We add task-conditioned state augmentation and show that it improves both D offline Action L1 and sampled CALVIN-D rollout performance.
+\end{itemize}
+
+\section{Related Work}
+
+\textbf{CALVIN.} CALVIN is a long-horizon manipulation benchmark designed for language-conditioned policy learning \citep{calvin2022}. It evaluates whether a policy can complete sequences of five subtasks in a simulated tabletop environment. The official setting uses 1000 evaluation sequences and reports the average number of sequentially solved tasks and the success rate after each task in the chain. This makes the metric much stricter than single-step action prediction: a small early control error can prevent all later subtasks from being attempted successfully.
+
+\textbf{Action Chunking Transformers.} ACT was introduced for fine-grained manipulation and predicts temporally extended action chunks with a Transformer-based conditional generative policy \citep{act2023,transformer2017}. Chunked actions can smooth behavior and reduce the effective horizon of behavior cloning. In this project, ACT is used as provided by LeRobot, with two camera observations and robot state as inputs.
+
+\textbf{LeRobot.} LeRobot provides reusable datasets, policies, and training utilities for robot learning. We use its ACT implementation, dataset format, normalization utilities, and checkpoint structure. The main engineering work is therefore not to reimplement ACT, but to adapt CALVIN data and simulator observations into LeRobot-compatible keys and tensor shapes.
+
+\section{Method}
+\label{sec:method}
+
+\subsection{Problem Formulation}
+
+We formulate CALVIN policy learning as conditional behavior cloning from visual observations and robot states. At time $t$, the policy receives two RGB images $I_t^{top}$ and $I_t^{wrist}$, a robot state vector $s_t$, and, for the task-conditioned variant, a discrete task condition $c_t$. The policy predicts an action chunk
+\begin{equation}
+    \hat{A}_{t:t+H-1} = \pi_{\theta}(I_t^{top}, I_t^{wrist}, s_t, c_t),
+\end{equation}
+where $H=32$ and each action is a 7-dimensional relative control command consisting of translation, rotation, and gripper components. During closed-loop execution, the first predicted action is applied and the policy is queried again at the next control step.
+
+\subsection{Action Chunking Transformer Policy}
+
+All policies use the LeRobot implementation of Action Chunking Transformer (ACT). ACT differs from one-step behavior cloning in that it predicts a sequence of future actions from the current observation. This action chunking design reduces the effective decision horizon: instead of learning a policy that must make an independent prediction at every simulator step, the model learns short motion segments that can represent reaching, grasping, or releasing behaviors over multiple consecutive controls. In our implementation the chunk horizon is $H=32$.
+
+ACT follows a conditional generative formulation. During training, the model observes the current visual-state observation $o_t=(I_t^{top}, I_t^{wrist}, s_t)$ and an expert action chunk $A_t = a_{t:t+H-1}$. A variational encoder maps the action chunk and state context into a latent distribution
+\begin{equation}
+    q_{\phi}(z_t \mid A_t, o_t) = \mathcal{N}(\mu_t, \sigma_t^2 I),
+\end{equation}
+where the latent is sampled with the reparameterization trick. The decoder policy then predicts the reconstructed action chunk
+\begin{equation}
+    \hat{A}_t = f_{\theta}(o_t, z_t).
+\end{equation}
+The training objective combines masked L1 reconstruction over valid, non-padded action positions with a KL regularizer that keeps the latent distribution close to a unit Gaussian prior:
+\begin{equation}
+    \mathcal{L}_{ACT}
+    =
+    \frac{1}{|\Omega|}\sum_{(i,j)\in\Omega}
+    \left| A_{t,i,j} - \hat{A}_{t,i,j} \right|
+    +
+    \beta D_{KL}\left(q_{\phi}(z_t \mid A_t,o_t) \| \mathcal{N}(0,I)\right),
+\end{equation}
+where $\Omega$ denotes valid non-padding action entries and $\beta=10$ in our experiments. This matches the LeRobot ACT training implementation, which reports the reconstruction term as \texttt{l1\_loss} and adds \texttt{kl\_weight} times the latent KL term when the VAE objective is enabled.
+
+The visual inputs are encoded by a ResNet-18 backbone \citep{resnet2016} initialized with ImageNet weights. Image feature tokens, the projected robot-state token, and the projected latent token are processed by a Transformer encoder-decoder architecture \citep{transformer2017}. The Transformer hidden dimension is 512, with 8 attention heads, 4 encoder layers, and 1 decoder layer. The feed-forward dimension is 3200, dropout is 0.1, and the latent dimension is 32.
+
+At inference time, the expert action chunk is unavailable. Following the LeRobot ACT inference path, the latent input is set to the prior-mode representation rather than inferred from actions, and the policy predicts an action chunk from the current observation alone. The original ACT paper also proposes temporal ensembling over overlapping predicted chunks. In this project, the saved policy configuration has \texttt{temporal\_ensemble\_coeff = null}; therefore, we execute the policy without temporal ensembling and apply the first queued action from each predicted chunk in closed-loop rollout.
+
+\begin{table}[h]
+\centering
+\caption{Main ACT configuration.}
+\label{tab:act-config}
+\begin{tabular}{ll}
+\toprule
+Component & Setting \\
+\midrule
+Policy & ACT \\
+Vision backbone & ResNet-18, ImageNet initialization \\
+Transformer hidden dimension & 512 \\
+Attention heads & 8 \\
+Encoder / decoder layers & 4 / 1 \\
+VAE latent dimension & 32 \\
+Observation steps & 1 \\
+Chunk size / action steps & 32 / 32 \\
+Image inputs & top camera, wrist camera \\
+State input & 15D base state or 49D task-conditioned state \\
+Action output & 7D relative action \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Task-Conditioned ACT}
+
+The base ACT policy is conditioned only on images and the 15-dimensional robot state. This input is under-specified for CALVIN long-horizon rollout because the same scene can correspond to different target subtasks. Rather than changing the Transformer architecture or adding a language encoder, we introduce a lightweight task-conditioning interface by augmenting the proprioceptive state. We define
+\begin{equation}
+    s'_t = [s_t; \mathrm{onehot}(c_t)],
+\end{equation}
+where $c_t$ is one of 34 canonical CALVIN tasks. This increases the state dimension from 15 to 49 while leaving the ACT architecture and action space unchanged. The same task map is used to augment offline training trajectories and to construct policy inputs during simulator rollout.
+
+This design makes the conditioning variable explicit while preserving comparability with the original ACT baselines. Since the one-hot vector is concatenated before the state projection layer, the model can learn task-dependent state embeddings without modifying the visual backbone or the Transformer block. The method is less general than natural-language conditioning, but it is appropriate for the fixed CALVIN task set and directly tests whether the online rollout failure is caused by missing task information.
+
+\subsection{CALVIN Rollout Adapter}
+
+LeRobot ACT and the CALVIN simulator expose different observation and action interfaces. The rollout adapter maps CALVIN camera observations to \texttt{observation.images.top} and \texttt{observation.images.wrist}, maps robot proprioception to \texttt{observation.state}, and appends the task one-hot vector when evaluating a task-conditioned checkpoint. It then converts the ACT output back to the CALVIN relative action format. This adapter is part of the method because it defines the closed-loop policy interface; the quantitative rollout outcomes are reported only in the experiment section.
+
+For each CALVIN subtask, the adapter repeatedly constructs the current LeRobot observation, queries the ACT policy, and sends the resulting relative action to the simulator until either the task oracle reports success or the per-subtask horizon is reached. The adapter does not alter the learned network weights. Its purpose is to make the offline LeRobot policy executable under the CALVIN long-horizon evaluation protocol.
+
+\section{Experiments}
+
+\subsection{Experimental Protocol}
+
+The experiments are organized around the assignment's zero-shot transfer question. We train a B-only ACT policy, train an ABC mixed ACT policy with the same architecture and optimizer settings, and evaluate both on the held-out D environment. We then add task-conditioned variants to diagnose the gap between offline action prediction and closed-loop CALVIN rollout. This section reports the datasets, training settings, evaluation metrics, and empirical results; algorithmic details of ACT and task conditioning are confined to Section~\ref{sec:method}.
+
+\subsection{Datasets and Preprocessing}
+
+The provided dataset contains four CALVIN splits in LeRobot format. Environments A/B/C are used for training in the mixed policy, while environment D is held out for zero-shot evaluation.
+
+\begin{table}[h]
+\centering
+\caption{Original CALVIN split usage and size.}
+\label{tab:raw-splits}
+\begin{tabular}{llrr}
+\toprule
+Split & Usage & Episodes & Original size \\
+\midrule
+splitA & ABC mixed training & 6089 & 17G \\
+splitB & B-only and ABC training & 6115 & 19G \\
+splitC & ABC mixed training & 5666 & 17G \\
+splitD & zero-shot testing & 5124 & 15G \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The original data is in LeRobot v2.1 format, while the training code expects v3 metadata and feature definitions. We therefore convert the splits to LeRobot v3 format. The conversion maps \texttt{image} to \texttt{observation.images.top}, \texttt{wrist\_image} to \texttt{observation.images.wrist}, \texttt{state} to \texttt{observation.state}, and \texttt{actions} to \texttt{action}. The conversion preserves PNG bytes from parquet files instead of decoding and re-encoding every frame.
+
+For the ABC dataset, task indices are rebuilt from task text because the same semantic task can have different \texttt{task\_index} values in different splits. ImageNet statistics are added to image keys to match LeRobot's default normalization configuration.
+
+\begin{table}[h]
+\centering
+\caption{Converted LeRobot v3 datasets.}
+\label{tab:v3-datasets}
+\begin{tabular}{lrrrr}
+\toprule
+Dataset & Episodes & Frames & Size \\
+\midrule
+B-only converted split & 6115 & 367096 & 27G \\
+ABC mixed converted split & 17870 & 1071743 & 51G \\
+D full converted split & 5124 & 308918 & 14G \\
+D uniform200 subset & 200 & 12199 & 566M \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Training Setup}
+
+Hyperparameters are selected only on environment B, using the first 500 episodes as B-train and the following 100 episodes as B-val. Environment D is not used for hyperparameter selection. The search space is batch size $\{2,4,8\}$, learning rate $\{3\times10^{-6}, 10^{-5}, 3\times10^{-5}\}$, and checkpoints at 1k and 2k steps. The best setting is batch size 8, learning rate $3\times10^{-5}$, and 2k training steps, with B-val Action L1 of 0.462968.
+
+\begin{table}[h]
+\centering
+\caption{Top hyperparameter-search results on the B validation split.}
+\label{tab:hpo}
+\begin{tabular}{lrrr}
+\toprule
+Trial & Step & B-val Action L1 & Final train loss \\
+\midrule
+bs8 lr3e-5 & 2000 & 0.462968 & 0.694 \\
+bs8 lr3e-5 & 1000 & 0.489998 & 0.694 \\
+bs8 lr1e-5 & 2000 & 0.491808 & 1.429 \\
+bs4 lr3e-5 & 2000 & 0.492382 & 0.930 \\
+bs8 lr1e-5 & 1000 & 0.505616 & 1.429 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The final B-only and ABC mixed baselines are trained with identical settings. We use AdamW \citep{adamw2019}, learning rate $3\times10^{-5}$ for both policy and backbone, weight decay $10^{-4}$, batch size 8, 4 dataloader workers, and ACT reconstruction loss plus KL regularization with KL weight 10.0.
+
+\subsection{Evaluation Metrics}
+
+\textbf{Offline action prediction.} The primary offline metric is Action L1:
+\begin{equation}
+    \mathrm{Action\ L1} = \frac{1}{N}\sum_i \left| a_i - \hat{a}_i \right|.
+\end{equation}
+We also report Action MSE, Action RMSE, Action L2, first-step Action L1, translation L1, rotation L1, gripper L1, and per-dimension Action L1. These metrics measure imitation quality on expert trajectories, but they are proxy metrics and do not fully characterize closed-loop task success.
+
+\textbf{Simulator rollout.} We evaluate sampled CALVIN-D long-horizon rollout with the official task oracle and five-subtask sequence structure. Each subtask has a maximum horizon of 360 environment steps. We report average sequence length and chain success rates $k/5$, where $k/5$ means completing at least the first $k$ subtasks in order without resetting the sequence. The full CALVIN leaderboard setting evaluates 1000 sequences. Our main online results use 20 sampled sequences for checkpoint selection and 100 sampled sequences for the final selected 7k task-conditioned checkpoint; these should be interpreted as sampled evaluations, not official leaderboard numbers.
+
+\subsection{Training and Hyperparameter-Search Results}
+
+Both B-only and ABC policies train stably under the selected hyperparameters. At 2k steps, the B-only training loss is 0.708 and the ABC mixed training loss is 0.733. Because ABC contains roughly three times more frames than B-only, the same number of optimization steps covers a smaller fraction of the mixed dataset. This makes the comparison conservative with respect to ABC data coverage.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.48\linewidth]{figures/hpo_train_loss.png}
+\includegraphics[width=0.48\linewidth]{figures/hpo_val_action_l1.png}
+\caption{Hyperparameter search on environment B. The selected setting is batch size 8 and learning rate $3\times10^{-5}$ at 2k steps.}
+\label{fig:hpo}
+\end{figure}
+
+\subsection{Zero-Shot Offline Evaluation on D}
+
+Table~\ref{tab:d100b} reports zero-shot action errors on the fixed sampled-D evaluation subset, consisting of the first 100 dataloader batches with batch size 128. ABC mixed training improves Action L1 from 0.631955 to 0.620394 at 2k steps. It also lowers MSE and L2, indicating a consistent gain across aggregate metrics.
+
+\begin{table}[h]
+\centering
+\caption{Zero-shot offline evaluation on sampled environment D.}
+\label{tab:d100b}
+\begin{tabular}{lrrrrr}
+\toprule
+Model & Step & Frames & Action L1 & Action MSE & Action L2 \\
+\midrule
+B-only & 1000 & 12800 & 0.653862 & 0.861857 & 2.275625 \\
+B-only & 2000 & 12800 & 0.631955 & 0.833847 & 2.213894 \\
+ABC mixed & 1000 & 12800 & 0.637201 & 0.831644 & 2.219154 \\
+ABC mixed & 2000 & 12800 & 0.620394 & 0.802828 & 2.173506 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The action-group decomposition in Table~\ref{tab:d100b-groups} shows that ABC mixed training mainly improves translation and gripper prediction, while rotation error is slightly higher than B-only. This is important because many CALVIN tasks require precise reaching and grasping, and the gripper dimension is a common failure mode in closed-loop execution.
+
+\begin{table}[h]
+\centering
+\caption{Action-group L1 at 2k steps on sampled D.}
+\label{tab:d100b-groups}
+\begin{tabular}{lrrrr}
+\toprule
+Model & First-step L1 & Translation L1 & Rotation L1 & Gripper L1 \\
+\midrule
+B-only & 0.621829 & 0.690503 & 0.598870 & 0.555566 \\
+ABC mixed & 0.621331 & 0.668203 & 0.610460 & 0.506769 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.52\linewidth]{figures/offline_metric_curves.png}
+\includegraphics[width=0.43\linewidth]{figures/offline_action_group_l1_2k.png}
+\caption{Offline zero-shot metrics on sampled D. ABC mixed training reduces aggregate action error and improves translation and gripper prediction at 2k steps.}
+\label{fig:offline-main}
+\end{figure}
+
+\subsection{Uniformly Sampled D Evaluation}
+
+The fixed first-100-batch protocol may be biased by episode order. To reduce this concern, we evaluate on D uniform200, a 200-episode subset sampled evenly across all 5124 D episodes. Table~\ref{tab:uniform200} shows that the same ranking remains: ABC mixed improves over B-only, task conditioning improves both B-only and ABC, and ABC-taskcond at 7k steps performs best.
+
+\begin{table}[h]
+\centering
+\caption{Offline evaluation on D uniform200. Task-conditioned policies use a 49D state with a 34D task one-hot vector.}
+\label{tab:uniform200}
+\resizebox{\linewidth}{!}{
+\begin{tabular}{llrrrrrr}
+\toprule
+Model & Condition & Step & Action L1 & Action MSE & First-step L1 & Translation L1 & Gripper L1 \\
+\midrule
+B-only & base & 2000 & 0.602527 & 0.784326 & 0.592307 & 0.626535 & 0.484615 \\
+ABC mixed & base & 2000 & 0.589284 & 0.762826 & 0.591987 & 0.607956 & 0.429227 \\
+B-taskcond & taskcond & 2000 & 0.555753 & 0.649943 & 0.587912 & 0.585455 & 0.423585 \\
+ABC-taskcond & taskcond & 2000 & 0.528587 & 0.606406 & 0.560404 & 0.534447 & 0.392650 \\
+ABC-taskcond & taskcond & 7000 & 0.487280 & 0.543250 & 0.491843 & 0.491190 & 0.299130 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+The gripper result is particularly diagnostic: gripper L1 decreases from 0.484615 for B-only to 0.429227 for ABC mixed, 0.392650 for ABC-taskcond 2k, and 0.299130 for ABC-taskcond 7k. This supports the interpretation that multi-environment data and task conditioning improve not only image-domain generalization but also task-relevant control dimensions.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.32\linewidth]{figures/uniform200_action_l1_bar.png}
+\includegraphics[width=0.32\linewidth]{figures/uniform200_action_group_l1_bar.png}
+\includegraphics[width=0.32\linewidth]{figures/uniform200_per_dim_action_l1.png}
+\caption{D uniform200 evaluation. The task-conditioned ABC 7k checkpoint achieves the lowest aggregate and gripper errors.}
+\label{fig:uniform200}
+\end{figure}
+
+\subsection{CALVIN Simulator Rollout}
+
+Table~\ref{tab:rollout-main} reports sampled long-horizon CALVIN-D rollout. The unconditioned policies obtain near-zero chain success, despite the ABC policy having better offline Action L1. This is not surprising after inspecting the interface: the policy does not receive the current task identity, while CALVIN sequences require solving different subtasks in order. After task-conditioned state augmentation, B-taskcond and ABC-taskcond improve substantially at 2k steps.
+
+\begin{table}[h]
+\centering
+\caption{Sampled CALVIN-D simulator rollout. These are sampled 20/100-sequence evaluations, not official 1000-sequence leaderboard results.}
+\label{tab:rollout-main}
+\resizebox{\linewidth}{!}{
+\begin{tabular}{lrrrrrrr}
+\toprule
+Model & Seq. & Avg. seq. len. & 1/5 SR & 2/5 SR & 3/5 SR & 4/5 SR & 5/5 SR \\
+\midrule
+B-only & 20 & 0.0500 & 0.0500 & 0.0000 & 0.0000 & 0.0000 & 0.0000 \\
+ABC mixed & 20 & 0.0000 & 0.0000 & 0.0000 & 0.0000 & 0.0000 & 0.0000 \\
+B-taskcond & 20 & 0.3000 & 0.3000 & 0.0000 & 0.0000 & 0.0000 & 0.0000 \\
+ABC-taskcond 2k & 20 & 0.3500 & 0.3000 & 0.0500 & 0.0000 & 0.0000 & 0.0000 \\
+ABC-taskcond 7k & 20 & 0.7500 & 0.5500 & 0.1500 & 0.0500 & 0.0000 & 0.0000 \\
+ABC-taskcond 7k & 100 & 0.5100 & 0.3600 & 0.1200 & 0.0300 & 0.0000 & 0.0000 \\
+ABC-taskcond 10k & 20 & 0.5500 & 0.4500 & 0.0500 & 0.0500 & 0.0000 & 0.0000 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+The many zeros in 4/5 and 5/5 success rates are reasonable for this training regime. CALVIN chain metrics are cumulative: 5/5 success requires completing all five subtasks in order without resetting the sequence. For weak or short-trained policies, errors compound quickly, so high-order chain success collapses even when 1/5 success is nonzero. Therefore, these zeros should be interpreted as evidence of limited long-horizon closed-loop robustness, not as a logging bug. They also should not be compared directly against official CALVIN leaderboard numbers, which use 1000 sequences and usually much stronger training budgets.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.48\linewidth]{figures/calvin_rollout_taskcond_summary.png}
+\includegraphics[width=0.48\linewidth]{figures/calvin_rollout_7k_20_vs_100_summary.png}
+\caption{Sampled CALVIN-D rollout. Task conditioning improves online performance, and the 100-sequence evaluation gives a more conservative estimate than the 20-sequence checkpoint-selection run.}
+\label{fig:rollout}
+\end{figure}
+
+\subsection{Checkpoint and Gripper Analysis}
+
+The ABC-taskcond checkpoint sweep in Table~\ref{tab:sweep} shows that the best online checkpoint is not the longest-trained checkpoint. The 7k checkpoint has the highest 20-sequence average sequence length, while 10k is worse. This confirms that simulator rollout is necessary for checkpoint selection; training loss or offline error alone is insufficient.
+
+\begin{table}[h]
+\centering
+\caption{ABC-taskcond checkpoint sweep on 20 sampled rollout sequences.}
+\label{tab:sweep}
+\begin{tabular}{lrrrr}
+\toprule
+Checkpoint & Avg. seq. len. & 1/5 SR & 2/5 SR & 3/5 SR \\
+\midrule
+5k & 0.6500 & 0.5500 & 0.1000 & 0.0000 \\
+7k & 0.7500 & 0.5500 & 0.1500 & 0.0500 \\
+9k & 0.6500 & 0.4500 & 0.1500 & 0.0500 \\
+10k & 0.5500 & 0.4500 & 0.0500 & 0.0500 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Diagnostics also show a gripper bias in later checkpoints. The 7k diagnostic has a postprocessed gripper positive rate of 1.0, and threshold sweeps do not improve rollout. Thresholds 0.5 and 1.0 reproduce the original 7k result, while thresholds 1.05, 1.08, and 1.10 reduce average sequence length. A fixed post-processing rule is therefore not a reliable solution. A more principled next step is to reweight gripper/action losses or balance tasks/actions during training.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.48\linewidth]{figures/calvin_rollout_checkpoint_sweep_summary.png}
+\includegraphics[width=0.48\linewidth]{figures/calvin_rollout_gripper_threshold_summary.png}
+\caption{Checkpoint and gripper diagnostics. The best online checkpoint is 7k, and simple gripper threshold post-processing does not improve it.}
+\label{fig:diagnostics}
+\end{figure}
+
+\section{Discussion}
+
+The results support three conclusions. First, multi-environment training improves zero-shot action prediction under visual distribution shift. This is visible both on the fixed sampled-D split and on the uniform200 D subset. Second, offline imitation metrics are useful but incomplete. The unconditioned ABC policy has lower offline error than B-only but fails in sampled simulator rollout because the policy lacks task identity. Third, task conditioning is necessary for meaningful CALVIN long-horizon rollout with this ACT interface. Once the task one-hot vector is added to the state, the offline and online trends become more consistent: ABC-taskcond improves over B-taskcond at 2k steps, and the 7k ABC-taskcond checkpoint is the strongest model in both D uniform200 Action L1 and sampled online rollout.
+
+The analysis also clarifies the role of action chunking. ACT predicts 32-step action chunks, which helps produce temporally coherent actions. Under distribution shift, however, chunking can also propagate an incorrect local decision for multiple steps. This makes the quality of task conditioning and gripper control more important. The observed gripper bias suggests that long-horizon success is bottlenecked by a small number of action dimensions and subtask-specific contact decisions rather than by aggregate Action L1 alone.
+
+\section{Conclusion}
+
+We complete the required ACT experiments on CALVIN: B-only training, ABC mixed training, and zero-shot evaluation on D. ABC mixed training improves D offline Action L1 over B-only under identical 2k-step training. We further identify and fix a key rollout mismatch by adding task-conditioned state augmentation. With this change, ABC-taskcond achieves the best D uniform200 Action L1 of 0.487280 at 7k steps and reaches an average sequence length of 0.51 over 100 sampled CALVIN-D rollout sequences. The final experimental story is that multi-environment data helps visual generalization, but long-horizon closed-loop performance depends on explicit task conditioning, rollout-based checkpoint selection, and better gripper control.
+
+\section*{Reproducibility Notes}
+
+The submitted repository contains the code for data conversion, ACT training, offline Action L1 evaluation, task-conditioned state augmentation, CALVIN rollout evaluation, and adapter diagnostics. The released checkpoints correspond to B-only 2k, ABC mixed 2k, and ABC-taskcond 7k.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

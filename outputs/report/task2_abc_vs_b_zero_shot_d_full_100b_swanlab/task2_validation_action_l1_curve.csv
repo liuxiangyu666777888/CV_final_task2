@@ -1,0 +1,5 @@
+model,step,mean_action_l1,num_frames,policy_path
+B only,1000,0.5014659747481346,12800,outputs/train/act_calvin_splitB_2k/checkpoints/001000/pretrained_model
+B only,2000,0.4962080618739128,12800,outputs/train/act_calvin_splitB_2k/checkpoints/002000/pretrained_model
+ABC,1000,0.49948401302099227,12800,outputs/train/act_calvin_abc_full_2k/checkpoints/001000/pretrained_model
+ABC,2000,0.49479533582925794,12800,outputs/train/act_calvin_abc_full_2k/checkpoints/002000/pretrained_model

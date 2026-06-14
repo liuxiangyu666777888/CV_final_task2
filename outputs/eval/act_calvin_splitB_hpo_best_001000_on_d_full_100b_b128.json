@@ -1,0 +1,34 @@
+{
+  "policy_path": "outputs/train/act_calvin_splitB_hpo_best_2k/checkpoints/001000/pretrained_model",
+  "dataset_repo_id": "local/calvin_d_full_v3",
+  "dataset_root": "data/hf/local/calvin_d_full_v3",
+  "num_frames": 12800,
+  "num_valid_action_steps": 305440,
+  "mean_action_l1": 0.6538617536674259,
+  "mean_action_mse": 0.8618571768939598,
+  "mean_action_rmse": 0.9283626322154289,
+  "mean_action_l2": 2.2756246383930763,
+  "mean_first_step_action_l1": 0.6482637889044626,
+  "mean_translation_l1": 0.7205229324759125,
+  "mean_rotation_l1": 0.6059930395409764,
+  "mean_gripper_l1": 0.597484352827197,
+  "per_dim_action_l1": [
+    0.7240743637084961,
+    0.7454439401626587,
+    0.6920508146286011,
+    0.6274067163467407,
+    0.6629236936569214,
+    0.5276484489440918,
+    0.5974844694137573
+  ],
+  "per_dim_action_mse": [
+    1.10281503200531,
+    1.0175490379333496,
+    0.8608052134513855,
+    0.7439058423042297,
+    0.7487929463386536,
+    0.6075932383537292,
+    0.9515384435653687
+  ],
+  "batch_size": 128
+}

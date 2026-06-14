@@ -1,0 +1,8 @@
+{
+  "policy_path": "outputs/train/act_calvin_abc_full_2k/checkpoints/002000/pretrained_model",
+  "dataset_repo_id": "local/calvin_d_full_v3",
+  "dataset_root": "data/hf/local/calvin_d_full_v3",
+  "num_frames": 1280,
+  "mean_action_l1": 0.5099820226430893,
+  "batch_size": 128
+}

@@ -1,0 +1,5 @@
+model,checkpoint_step,eval_dataset,eval_subset,num_frames,mean_action_l1,json
+B only,1000,local/calvin_d_full_v3,first_100_batches_b128,12800,0.5014659747481346,outputs/eval/act_calvin_splitB_1k_on_d_full_100b_b128.json
+B only,2000,local/calvin_d_full_v3,first_100_batches_b128,12800,0.4962080618739128,outputs/eval/act_calvin_splitB_2k_on_d_full_100b_b128.json
+ABC,1000,local/calvin_d_full_v3,first_100_batches_b128,12800,0.49948401302099227,outputs/eval/act_calvin_abc_full_1k_on_d_full_100b_b128.json
+ABC,2000,local/calvin_d_full_v3,first_100_batches_b128,12800,0.49479533582925794,outputs/eval/act_calvin_abc_full_2k_on_d_full_100b_b128.json

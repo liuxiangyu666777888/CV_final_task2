@@ -1,0 +1,5 @@
+model,num_sequences,ep_len,avg_seq_len,chain_sr_1_of_5,chain_sr_2_of_5,chain_sr_3_of_5,chain_sr_4_of_5,chain_sr_5_of_5
+ABC-taskcond-7k,20,360,0.75,0.55,0.15,0.05,0.0,0.0
+ABC-taskcond-10k,20,360,0.55,0.45,0.05,0.05,0.0,0.0
+ABC-taskcond-10k-invert,20,360,0.7,0.5,0.15,0.05,0.0,0.0
+ABC-taskcond-7k-invert,20,360,0.4,0.3,0.1,0.0,0.0,0.0

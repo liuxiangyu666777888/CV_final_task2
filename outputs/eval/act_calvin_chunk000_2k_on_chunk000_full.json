@@ -1,0 +1,8 @@
+{
+  "policy_path": "outputs/train/act_calvin_chunk000_2k/checkpoints/002000/pretrained_model",
+  "dataset_repo_id": "local/calvin_scnet_chunk000",
+  "dataset_root": "data/hf/local/calvin_scnet_chunk000",
+  "num_frames": 59186,
+  "mean_action_l1": 0.2410793025438716,
+  "batch_size": 32
+}

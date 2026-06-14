@@ -1,0 +1,49 @@
+{
+  "policy_path": "outputs/train/act_calvin_splitB_hpo_best_2k/checkpoints/002000/pretrained_model",
+  "dataset_path": "data/calvin_sim/task_D_D",
+  "num_sequences": 5,
+  "ep_len": 120,
+  "results": [
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "avg_seq_len": 0.0,
+  "chain_success_rate": {
+    "1": 0.0,
+    "2": 0.0,
+    "3": 0.0,
+    "4": 0.0,
+    "5": 0.0
+  },
+  "task_info": {
+    "move_slider_left": {
+      "success": 0,
+      "total": 1,
+      "success_rate": 0.0
+    },
+    "open_drawer": {
+      "success": 0,
+      "total": 1,
+      "success_rate": 0.0
+    },
+    "push_blue_block_right": {
+      "success": 0,
+      "total": 1,
+      "success_rate": 0.0
+    },
+    "push_red_block_left": {
+      "success": 0,
+      "total": 1,
+      "success_rate": 0.0
+    },
+    "turn_on_led": {
+      "success": 0,
+      "total": 1,
+      "success_rate": 0.0
+    }
+  },
+  "elapsed_sec": 42.61149525642395
+}

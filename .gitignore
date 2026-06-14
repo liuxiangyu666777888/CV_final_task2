@@ -1,0 +1,45 @@
+# Datasets and generated data
+/data/
+**/data/
+*.npz
+*.npy
+*.parquet
+*.arrow
+*.hdf5
+*.h5
+*.mp4
+*.avi
+*.mkv
+
+# Model weights and checkpoints
+/outputs/train/
+**/checkpoints/
+**/pretrained_model/
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+*.bin
+*.onnx
+
+# Third-party source trees and caches
+/external/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.DS_Store
+
+# Runtime logs and temporary files
+*.log
+/tmp/
+wandb/
+swanlab/
+
+# LaTeX intermediates
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.out
+*.synctex.gz

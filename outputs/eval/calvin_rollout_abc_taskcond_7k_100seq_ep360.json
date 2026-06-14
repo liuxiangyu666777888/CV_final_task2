@@ -1,0 +1,261 @@
+{
+  "policy_path": "outputs/train/act_calvin_abc_full_taskcond_hpo_best_2k/checkpoints/007000/pretrained_model",
+  "dataset_path": "data/calvin_sim/task_D_D",
+  "num_sequences": 100,
+  "ep_len": 360,
+  "gripper_mode": "policy",
+  "gripper_threshold": 0.0,
+  "results": [
+    2,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    0,
+    0,
+    0,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    2,
+    0,
+    2,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    3,
+    2,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    1,
+    1,
+    0,
+    2,
+    1,
+    0,
+    3,
+    3,
+    0,
+    0,
+    1,
+    1,
+    0,
+    0,
+    0,
+    1,
+    1,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    2,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    1,
+    2,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "avg_seq_len": 0.51,
+  "chain_success_rate": {
+    "1": 0.36,
+    "2": 0.12,
+    "3": 0.03,
+    "4": 0.0,
+    "5": 0.0
+  },
+  "task_info": {
+    "close_drawer": {
+      "success": 5,
+      "total": 5,
+      "success_rate": 1.0
+    },
+    "lift_blue_block_slider": {
+      "success": 3,
+      "total": 6,
+      "success_rate": 0.5
+    },
+    "lift_blue_block_table": {
+      "success": 0,
+      "total": 4,
+      "success_rate": 0.0
+    },
+    "lift_pink_block_table": {
+      "success": 0,
+      "total": 5,
+      "success_rate": 0.0
+    },
+    "lift_red_block_slider": {
+      "success": 1,
+      "total": 5,
+      "success_rate": 0.2
+    },
+    "lift_red_block_table": {
+      "success": 0,
+      "total": 3,
+      "success_rate": 0.0
+    },
+    "move_slider_left": {
+      "success": 9,
+      "total": 11,
+      "success_rate": 0.8181818181818182
+    },
+    "move_slider_right": {
+      "success": 0,
+      "total": 9,
+      "success_rate": 0.0
+    },
+    "open_drawer": {
+      "success": 14,
+      "total": 15,
+      "success_rate": 0.9333333333333333
+    },
+    "place_in_drawer": {
+      "success": 2,
+      "total": 2,
+      "success_rate": 1.0
+    },
+    "place_in_slider": {
+      "success": 2,
+      "total": 2,
+      "success_rate": 1.0
+    },
+    "push_blue_block_left": {
+      "success": 0,
+      "total": 5,
+      "success_rate": 0.0
+    },
+    "push_blue_block_right": {
+      "success": 0,
+      "total": 4,
+      "success_rate": 0.0
+    },
+    "push_into_drawer": {
+      "success": 0,
+      "total": 3,
+      "success_rate": 0.0
+    },
+    "push_pink_block_left": {
+      "success": 0,
+      "total": 8,
+      "success_rate": 0.0
+    },
+    "push_pink_block_right": {
+      "success": 1,
+      "total": 4,
+      "success_rate": 0.25
+    },
+    "push_red_block_left": {
+      "success": 0,
+      "total": 6,
+      "success_rate": 0.0
+    },
+    "push_red_block_right": {
+      "success": 0,
+      "total": 2,
+      "success_rate": 0.0
+    },
+    "rotate_blue_block_left": {
+      "success": 0,
+      "total": 4,
+      "success_rate": 0.0
+    },
+    "rotate_blue_block_right": {
+      "success": 0,
+      "total": 3,
+      "success_rate": 0.0
+    },
+    "rotate_pink_block_left": {
+      "success": 0,
+      "total": 2,
+      "success_rate": 0.0
+    },
+    "rotate_pink_block_right": {
+      "success": 3,
+      "total": 5,
+      "success_rate": 0.6
+    },
+    "rotate_red_block_left": {
+      "success": 0,
+      "total": 6,
+      "success_rate": 0.0
+    },
+    "rotate_red_block_right": {
+      "success": 0,
+      "total": 3,
+      "success_rate": 0.0
+    },
+    "turn_off_led": {
+      "success": 1,
+      "total": 2,
+      "success_rate": 0.5
+    },
+    "turn_off_lightbulb": {
+      "success": 0,
+      "total": 5,
+      "success_rate": 0.0
+    },
+    "turn_on_led": {
+      "success": 9,
+      "total": 13,
+      "success_rate": 0.6923076923076923
+    },
+    "turn_on_lightbulb": {
+      "success": 1,
+      "total": 9,
+      "success_rate": 0.1111111111111111
+    }
+  },
+  "elapsed_sec": 2751.0093960762024
+}

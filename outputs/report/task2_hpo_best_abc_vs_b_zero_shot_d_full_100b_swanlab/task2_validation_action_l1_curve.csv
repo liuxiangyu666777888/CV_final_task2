@@ -1,0 +1,5 @@
+model,step,mean_action_l1,num_frames,policy_path
+B-only HPO-best,1000,0.4875867736339569,12800,outputs/train/act_calvin_splitB_hpo_best_2k/checkpoints/001000/pretrained_model
+B-only HPO-best,2000,0.47125095784664156,12800,outputs/train/act_calvin_splitB_hpo_best_2k/checkpoints/002000/pretrained_model
+ABC HPO-best,1000,0.47516314893960954,12800,outputs/train/act_calvin_abc_full_hpo_best_2k/checkpoints/001000/pretrained_model
+ABC HPO-best,2000,0.46262982457876206,12800,outputs/train/act_calvin_abc_full_hpo_best_2k/checkpoints/002000/pretrained_model
