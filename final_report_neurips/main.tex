@@ -17,8 +17,9 @@
 \title{Action Chunking Transformers for Zero-Shot Visual Manipulation Generalization on CALVIN}
 
 \author{
-  Final Task 2 Report \\
-  Computer Vision Course Project
+  Computer Vision Course Project, Task 2 \\
+    Name: Liu Xiangyu \\
+    Student ID: 23307140078 \\
 }
 
 \begin{document}
@@ -373,9 +374,19 @@ The analysis also clarifies the role of action chunking. ACT predicts 32-step ac
 
 We complete the required ACT experiments on CALVIN: B-only training, ABC mixed training, and zero-shot evaluation on D. ABC mixed training improves D offline Action L1 over B-only under identical 2k-step training. We further identify and fix a key rollout mismatch by adding task-conditioned state augmentation. With this change, ABC-taskcond achieves the best D uniform200 Action L1 of 0.487280 at 7k steps and reaches an average sequence length of 0.51 over 100 sampled CALVIN-D rollout sequences. The final experimental story is that multi-environment data helps visual generalization, but long-horizon closed-loop performance depends on explicit task conditioning, rollout-based checkpoint selection, and better gripper control.
 
-\section*{Reproducibility Notes}
+\section*{Code and Model Availability}
 
-The submitted repository contains the code for data conversion, ACT training, offline Action L1 evaluation, task-conditioned state augmentation, CALVIN rollout evaluation, and adapter diagnostics. The released checkpoints correspond to B-only 2k, ABC mixed 2k, and ABC-taskcond 7k.
+The implementation, evaluation scripts, lightweight result files, and final report source are available at:
+\begin{center}
+\url{https://github.com/liuxiangyu666777888/CV_final_task2/tree/main}
+\end{center}
+
+The released model-weight package is available at:
+\begin{center}
+\url{https://drive.google.com/file/d/1e2dVjiYauKl1FQENRVq2pBP1hFPJYcVN/view?usp=drive_link}
+\end{center}
+
+The code repository contains the scripts for data conversion, ACT training, offline Action L1 evaluation, task-conditioned state augmentation, CALVIN rollout evaluation, and adapter diagnostics. The model-weight package contains the B-only 2k, ABC mixed 2k, B-taskcond 2k, ABC-taskcond 2k, and ABC-taskcond 7k checkpoints, together with the task map, environment file, checksums, and loading instructions.
 
 \bibliographystyle{plainnat}
 \bibliography{references}
